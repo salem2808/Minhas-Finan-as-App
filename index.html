@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Minhas Finanças</title>
+<meta name="theme-color" content="#0B0D22">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0B0D22;
+  --panel:#171A40;
+  --panel2:#111433;
+  --row:#171A47;
+  --row-alt:#1C2050;
+  --border:#2C3170;
+  --accent:#6366F1;
+  --accent-soft:#818CF8;
+  --accent-deep:#4F46E5;
+  --text:#F1F3FF;
+  --muted:#9CA3D4;
+  --muted2:#64748B;
+  --receita:#34D399;
+  --despesa:#E879F9;
+  --despesa2:#FB7185;
+  --saldo:#22D3EE;
+  --cartao:#FB923C;
+  --invest:#FBBF24;
+  --alerta-bg:#6B1D3D;
+  --alerta-fg:#FECDD3;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  min-height:100vh;
+  padding-bottom:84px;
+}
+a{color:var(--accent-soft);text-decoration:none;}
+.app{max-width:480px;margin:0 auto;padding:14px 14px 0;}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 2px 14px;
+}
+.topbar h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.2px;}
+.topbar .status{font-size:11px;color:var(--muted2);display:flex;align-items:center;gap:5px;}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted2);}
+.dot.on{background:var(--receita);}
+.iconbtn{
+  background:var(--panel);border:1px solid var(--border);color:var(--text);
+  width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  font-size:16px;cursor:pointer;
+}
+
+section.view{display:none;animation:fade .15s ease;}
+section.view.active{display:block;}
+@keyframes fade{from{opacity:0;}to{opacity:1;}}
+
+h2.pagetitle{font-size:20px;margin:4px 0 14px;font-weight:800;}
+
+.card{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:14px;
+  margin-bottom:12px;
+}
+.card h3{margin:0 0 10px;font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.4px;text-transform:uppercase;}
+
+.period-row{display:flex;gap:10px;margin-bottom:12px;}
+.period-field{flex:1;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px 12px;}
+.period-field label{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px;}
+.period-field select{
+  width:100%;background:transparent;border:none;color:var(--text);font-size:15px;font-weight:700;
+  -webkit-appearance:none;appearance:none;
+}
+.period-field select:focus{outline:none;}
+
+.kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+.kpi{
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px;
+  border-left:3px solid var(--accent);
+}
+.kpi.receita{border-left-color:var(--receita);}
+.kpi.despesa{border-left-color:var(--despesa2);}
+.kpi.saldo{border-left-color:var(--saldo);}
+.kpi.invest{border-left-color:var(--invest);}
+.kpi.cartao{border-left-color:var(--cartao);}
+.kpi .lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;}
+.kpi .val{font-size:17px;font-weight:800;}
+.kpi .val.receita{color:var(--receita);}
+.kpi .val.despesa{color:var(--despesa2);}
+.kpi .val.saldo{color:var(--saldo);}
+.kpi .val.invest{color:var(--invest);}
+.kpi .val.cartao{color:var(--cartao);}
+
+.warn{
+  background:var(--alerta-bg);color:var(--alerta-fg);border-radius:12px;padding:10px 12px;
+  font-size:13px;margin-bottom:12px;font-weight:600;
+}
+
+.btn{
+  display:block;width:100%;text-align:center;background:var(--accent);color:#fff;border:none;
+  padding:13px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:10px;
+}
+.btn.secondary{background:var(--panel);border:1px solid var(--border);color:var(--text);}
+.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--muted);}
+.btn.small{padding:8px;font-size:13px;}
+.btn.danger{background:var(--despesa2);color:#2b0710;}
+.btn-row{display:flex;gap:8px;}
+.btn-row .btn{margin-bottom:0;}
+
+.list-row{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:10px 2px;border-bottom:1px solid var(--border);font-size:13px;
+}
+.list-row:last-child{border-bottom:none;}
+.list-row .cat{font-weight:600;}
+.list-row .bar{height:6px;border-radius:4px;background:var(--border);margin-top:5px;overflow:hidden;}
+.list-row .bar i{display:block;height:100%;border-radius:4px;}
+.list-row .meta{font-size:11px;color:var(--muted);margin-top:2px;}
+
+table.tbl{width:100%;border-collapse:collapse;font-size:12px;}
+table.tbl th{
+  text-align:left;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.3px;
+  padding:6px 4px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel);
+}
+table.tbl td{padding:7px 4px;border-bottom:1px solid var(--border);}
+table.tbl tr:last-child td{border-bottom:none;}
+.scrollx{overflow-x:auto;}
+.pill{
+  display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;
+}
+.pill.Receita{background:rgba(52,211,153,.18);color:var(--receita);}
+.pill.Despesa{background:rgba(251,113,133,.18);color:var(--despesa2);}
+.pill.Investimento{background:rgba(251,191,36,.18);color:var(--invest);}
+.pill.Cartão{background:rgba(251,146,60,.18);color:var(--cartao);}
+.pill.Pendente{background:rgba(226,232,255,.12);color:var(--muted);}
+
+.entry{
+  background:var(--row);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+.entry .left{min-width:0;}
+.entry .desc{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.entry .sub{font-size:11px;color:var(--muted);margin-top:2px;}
+.entry .valor{font-weight:800;font-size:14px;white-space:nowrap;}
+.entry .valor.pos{color:var(--receita);}
+.entry .valor.neg{color:var(--despesa2);}
+.entry .valor.inv{color:var(--invest);}
+.entry .valor.cart{color:var(--cartao);}
+.entry .actions{display:flex;gap:4px;}
+.icobtn-sm{
+  background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;padding:4px 6px;
+}
+
+.fab{
+  position:fixed;right:18px;bottom:78px;max-width:480px;margin:0 auto;
+  width:56px;height:56px;border-radius:50%;background:var(--accent);
+  display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff;
+  box-shadow:0 8px 20px rgba(99,102,241,.45);border:none;cursor:pointer;z-index:40;
+}
+
+nav.tabbar{
+  position:fixed;left:0;right:0;bottom:0;background:var(--panel2);
+  border-top:1px solid var(--border);display:flex;justify-content:space-around;
+  padding:6px 0 max(6px, env(safe-area-inset-bottom));z-index:30;
+}
+nav.tabbar button{
+  background:none;border:none;color:var(--muted2);font-size:10px;display:flex;flex-direction:column;
+  align-items:center;gap:3px;cursor:pointer;flex:1;padding:6px 2px;
+}
+nav.tabbar button .ic{font-size:18px;}
+nav.tabbar button.active{color:var(--accent-soft);}
+
+.modal-bg{
+  position:fixed;inset:0;background:rgba(5,6,18,.72);display:none;align-items:flex-end;justify-content:center;z-index:100;
+}
+.modal-bg.open{display:flex;}
+.modal{
+  background:var(--panel);width:100%;max-width:480px;border-radius:20px 20px 0 0;
+  padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow-y:auto;
+  border:1px solid var(--border);border-bottom:none;
+}
+.modal h3{margin:0 0 14px;font-size:17px;}
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.3px;}
+.field input,.field select{
+  width:100%;background:var(--row);border:1px solid var(--border);color:var(--text);
+  padding:11px 12px;border-radius:10px;font-size:15px;
+}
+.field input:focus,.field select:focus{outline:none;border-color:var(--accent);}
+.field .ro{color:var(--muted);}
+.modal-close{position:absolute;top:14px;right:16px;background:none;border:none;color:var(--muted);font-size:20px;}
+.modal-wrap{position:relative;}
+
+.charts-card canvas{max-width:100%;}
+.helptext{font-size:13px;line-height:1.55;color:var(--text);}
+.helptext h4{font-size:13px;color:var(--accent-soft);margin:16px 0 4px;}
+.helptext h4:first-child{margin-top:0;}
+
+.toast{
+  position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--panel);
+  border:1px solid var(--border);color:var(--text);padding:10px 16px;border-radius:30px;font-size:13px;
+  box-shadow:0 10px 24px rgba(0,0,0,.4);z-index:200;opacity:0;transition:opacity .25s;pointer-events:none;
+}
+.toast.show{opacity:1;}
+
+.addcat-row{display:flex;gap:8px;margin-top:10px;}
+.addcat-row input,.addcat-row select{flex:1;}
+
+.sync-box{background:var(--row);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;font-size:12px;color:var(--muted);}
+.sync-box b{color:var(--text);}
+input::placeholder{color:var(--muted2);}
+::-webkit-scrollbar{width:0;height:0;}
+
+.charts-grid{display:block;}
+
+/* ---------- LAYOUT DESKTOP (telas largas) ---------- */
+@media (min-width:860px){
+  body{padding-bottom:0;display:flex;min-height:100vh;}
+
+  nav.tabbar{
+    position:fixed;left:0;top:0;bottom:0;right:auto;width:104px;
+    flex-direction:column;justify-content:flex-start;align-items:stretch;
+    padding:22px 0 16px;border-top:none;border-right:1px solid var(--border);
+    gap:6px;
+  }
+  nav.tabbar button{flex:none;padding:12px 4px;font-size:11px;border-radius:10px;margin:0 10px;}
+  nav.tabbar button.active{background:rgba(99,102,241,.14);}
+  nav.tabbar button .ic{font-size:21px;}
+
+  .app{
+    margin-left:104px;max-width:none;width:100%;
+    padding:22px 36px 48px;
+  }
+
+  .topbar{max-width:1320px;margin:0 auto 6px;width:100%;}
+  .topbar h1{font-size:21px;}
+
+  section.view{max-width:1320px;margin:0 auto;}
+
+  h2.pagetitle{font-size:24px;}
+
+  .period-row{max-width:420px;}
+
+  .kpi-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;}
+  .kpi .val{font-size:19px;}
+
+  .charts-grid{
+    display:grid;grid-template-columns:1.1fr 1fr 1fr;grid-template-rows:auto auto;gap:12px;
+  }
+  .charts-grid .card:first-child{grid-row:1 / span 2;}
+  .charts-grid .card{margin-bottom:0;}
+  .charts-grid canvas{max-height:260px;}
+
+  .fab{right:40px;bottom:40px;}
+
+  table.tbl{font-size:13px;}
+  table.tbl th,table.tbl td{padding:9px 8px;}
+
+  #view-mes .card,
+  #view-ano .card,
+  #view-categorias .card{max-width:1320px;}
+
+  #view-ano .charts-grid{grid-template-columns:1fr 1fr;grid-template-rows:auto;}
+  #view-ano .charts-grid .card:first-child{grid-row:auto;}
+}
+
+@media (min-width:1280px){
+  .app{padding-left:48px;padding-right:48px;}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="topbar">
+    <h1>Minhas Finanças</h1>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="status" id="syncStatus"><span class="dot" id="syncDot"></span><span id="syncLabel">local</span></div>
+      <button class="iconbtn" id="btnSettings" title="Configurações">⚙️</button>
+    </div>
+  </div>
+
+  <!-- PAINEL -->
+  <section class="view active" id="view-painel">
+    <div class="period-row">
+      <div class="period-field">
+        <label>Mês</label>
+        <select id="painelMes"></select>
+      </div>
+      <div class="period-field">
+        <label>Ano</label>
+        <select id="painelAno"></select>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi receita"><div class="lbl">Receitas</div><div class="val receita" id="kpiReceitas">R$ 0,00</div></div>
+      <div class="kpi despesa"><div class="lbl">Despesas</div><div class="val despesa" id="kpiDespesas">R$ 0,00</div></div>
+      <div class="kpi saldo"><div class="lbl">Saldo do mês</div><div class="val saldo" id="kpiSaldo">R$ 0,00</div></div>
+      <div class="kpi"><div class="lbl">Sobra</div><div class="val" id="kpiSobra">0%</div></div>
+      <div class="kpi"><div class="lbl">A receber</div><div class="val" id="kpiReceber">-</div></div>
+      <div class="kpi"><div class="lbl">A pagar</div><div class="val" id="kpiPagar">-</div></div>
+      <div class="kpi invest"><div class="lbl">Guardado (mês)</div><div class="val invest" id="kpiInvestMes">R$ 0,00</div></div>
+      <div class="kpi invest"><div class="lbl">Guardado (ano)</div><div class="val invest" id="kpiInvestAno">R$ 0,00</div></div>
+      <div class="kpi cartao"><div class="lbl">Gasto no cartão (mês)</div><div class="val cartao" id="kpiCartaoMes">R$ 0,00</div></div>
+      <div class="kpi cartao"><div class="lbl">Fatura em aberto</div><div class="val cartao" id="kpiFatura">R$ 0,00</div></div>
+    </div>
+
+    <div class="warn" id="warnLinhas" style="display:none;"></div>
+
+    <div class="card">
+      <h3>Maiores despesas do mês</h3>
+      <div id="despesasList"></div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="card charts-card">
+        <h3>Para onde foi o dinheiro</h3>
+        <canvas id="chartDonut" height="220"></canvas>
+      </div>
+
+      <div class="card charts-card">
+        <h3>Receitas x despesas (ano)</h3>
+        <canvas id="chartBar" height="200"></canvas>
+      </div>
+
+      <div class="card charts-card">
+        <h3>Saldo acumulado no ano</h3>
+        <canvas id="chartLine" height="200"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- LANÇAMENTOS -->
+  <section class="view" id="view-lancar">
+    <h2 class="pagetitle">Lançamentos</h2>
+    <div class="period-row">
+      <div class="period-field">
+        <label>Mês</label>
+        <select id="lancMes"></select>
+      </div>
+      <div class="period-field">
+        <label>Ano</label>
+        <select id="lancAno"></select>
+      </div>
+    </div>
+    <div id="lancList"></div>
+  </section>
+
+  <!-- MÊS -->
+  <section class="view" id="view-mes">
+    <h2 class="pagetitle">Visão do mês</h2>
+    <div class="period-row">
+      <div class="period-field">
+        <label>Mês</label>
+        <select id="mesMes"></select>
+      </div>
+      <div class="period-field">
+        <label>Ano</label>
+        <select id="mesAno"></select>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Planejado x lançado</h3>
+      <div class="scrollx">
+      <table class="tbl">
+        <thead><tr><th>Categoria</th><th>Tipo</th><th>Planej.</th><th>Lançado</th><th>Dif.</th></tr></thead>
+        <tbody id="mesTableBody"></tbody>
+      </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ANO -->
+  <section class="view" id="view-ano">
+    <h2 class="pagetitle">Visão do ano</h2>
+    <div class="period-field" style="margin-bottom:12px;">
+      <label>Ano</label>
+      <select id="anoAno"></select>
+    </div>
+    <div class="card">
+      <h3>Resumo</h3>
+      <div class="scrollx">
+      <table class="tbl" id="anoResumoTbl"></table>
+      </div>
+    </div>
+    <div class="charts-grid">
+      <div class="card charts-card">
+        <h3>Receitas x despesas</h3>
+        <canvas id="chartAnoBar" height="200"></canvas>
+      </div>
+      <div class="card charts-card">
+        <h3>Saldo acumulado</h3>
+        <canvas id="chartAnoLine" height="200"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Por categoria</h3>
+      <div class="scrollx">
+      <table class="tbl" id="anoCatTbl"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- CATEGORIAS -->
+  <section class="view" id="view-categorias">
+    <h2 class="pagetitle">Categorias</h2>
+    <div class="card">
+      <h3>Nova categoria</h3>
+      <div class="addcat-row">
+        <input id="novaCatNome" placeholder="Nome da categoria">
+        <select id="novaCatTipo">
+          <option>Receita</option>
+          <option>Despesa</option>
+          <option>Investimento</option>
+          <option>Cartão</option>
+        </select>
+      </div>
+      <button class="btn" style="margin-top:10px;" id="btnAddCat">+ Adicionar categoria</button>
+    </div>
+    <div class="card">
+      <h3>Lista de categorias</h3>
+      <div id="catList"></div>
+    </div>
+  </section>
+
+  <!-- AJUDA -->
+  <section class="view" id="view-ajuda">
+    <h2 class="pagetitle">Ajuda</h2>
+    <div class="card helptext">
+      <h4>Como lançar</h4>
+      Toque no botão + para registrar uma receita, despesa, investimento ou compra no cartão. O tipo é definido automaticamente pela categoria escolhida.
+      <h4>Cartão de crédito</h4>
+      Compras no cartão não reduzem o saldo na hora. Elas só entram na "Fatura em aberto". Quando você pagar a fatura, lance uma despesa na categoria "Pagamento de fatura de cartão" — isso abate a dívida e reduz o saldo.
+      <h4>Investimento</h4>
+      Lançamentos do tipo Investimento (categoria "Reserva e investimentos") não contam como despesa: eles aparecem em "Guardado no mês/ano".
+      <h4>Sincronização com Google Planilhas</h4>
+      Em Configurações você pode conectar sua Planilha Google (a mesma estrutura de Categorias e Lançamentos) para manter os dois lados iguais. Sem conexão, o app funciona 100% offline, salvando tudo neste aparelho.
+      <h4>Instalar como app</h4>
+      No celular (Android/Chrome): menu ⋮ → "Adicionar à tela inicial". No computador (Chrome/Edge): ícone de instalar na barra de endereço, ou menu → "Instalar app".
+    </div>
+  </section>
+
+</div>
+
+<button class="fab" id="fabAdd">+</button>
+
+<nav class="tabbar">
+  <button data-view="painel" class="active"><span class="ic">📊</span>Painel</button>
+  <button data-view="lancar"><span class="ic">🧾</span>Lançar</button>
+  <button data-view="mes"><span class="ic">📅</span>Mês</button>
+  <button data-view="ano"><span class="ic">📈</span>Ano</button>
+  <button data-view="categorias"><span class="ic">🏷️</span>Categ.</button>
+  <button data-view="ajuda"><span class="ic">❓</span>Ajuda</button>
+</nav>
+
+<!-- Modal: novo lançamento -->
+<div class="modal-bg" id="modalLanc">
+  <div class="modal modal-wrap">
+    <button class="modal-close" id="closeModalLanc">✕</button>
+    <h3 id="modalLancTitle">Novo lançamento</h3>
+    <div class="field">
+      <label>Data</label>
+      <input type="date" id="fData">
+    </div>
+    <div class="field">
+      <label>Descrição</label>
+      <input type="text" id="fDescricao" placeholder="Ex: Uber, Mercado...">
+    </div>
+    <div class="field">
+      <label>Categoria</label>
+      <select id="fCategoria"></select>
+    </div>
+    <div class="field">
+      <label>Tipo (automático)</label>
+      <input type="text" id="fTipo" class="ro" disabled>
+    </div>
+    <div class="field">
+      <label>Valor (R$)</label>
+      <input type="number" step="0.01" min="0" id="fValor" placeholder="0,00">
+    </div>
+    <div class="field">
+      <label>Situação</label>
+      <select id="fSituacao">
+        <option>Pago/Recebido</option>
+        <option>Pendente</option>
+      </select>
+    </div>
+    <button class="btn" id="btnSalvarLanc">Salvar</button>
+    <button class="btn ghost" id="btnCancelarLanc">Cancelar</button>
+  </div>
+</div>
+
+<!-- Modal: configurações -->
+<div class="modal-bg" id="modalConfig">
+  <div class="modal modal-wrap">
+    <button class="modal-close" id="closeModalConfig">✕</button>
+    <h3>Configurações</h3>
+
+    <div class="sync-box">
+      Este app guarda tudo <b>neste aparelho</b> por padrão (funciona offline). Para manter celular e computador
+      sempre iguais, conecte sua <b>Planilha Google</b> abaixo — ela precisa ter as abas <b>Categorias</b> e
+      <b>Lançamentos</b> no mesmo formato da sua planilha original.
+    </div>
+
+    <div class="field">
+      <label>ID da planilha (Google Sheets)</label>
+      <input type="text" id="cfgSheetId" placeholder="Cole aqui o ID da URL da planilha">
+    </div>
+    <div class="field">
+      <label>Client ID OAuth (Google Cloud)</label>
+      <input type="text" id="cfgClientId" placeholder="xxxxxxxx.apps.googleusercontent.com">
+    </div>
+
+    <button class="btn" id="btnConectarGoogle">Conectar ao Google</button>
+    <div class="btn-row">
+      <button class="btn secondary small" id="btnSyncPull">⬇️ Importar da planilha</button>
+      <button class="btn secondary small" id="btnSyncPush">⬆️ Enviar para a planilha</button>
+    </div>
+
+    <div class="sync-box" style="margin-top:14px;">
+      <b>Como obter o Client ID:</b> acesse console.cloud.google.com → crie um projeto → ative a
+      "Google Sheets API" → em "Credenciais", crie um "ID do cliente OAuth" do tipo
+      <b>Aplicativo da Web</b> → em "Origens JavaScript autorizadas" adicione o endereço deste app:
+      <div id="originHint" style="margin-top:6px;word-break:break-all;color:var(--accent-soft);"></div>
+    </div>
+
+    <h3 style="margin-top:18px;">Dados locais</h3>
+    <button class="btn secondary" id="btnExportJson">Exportar backup (.json)</button>
+    <button class="btn danger" id="btnResetAll">Apagar todos os dados locais</button>
+  </div>
+</div>
+
+<!-- Modal: confirmação -->
+<div class="modal-bg" id="modalConfirm">
+  <div class="modal modal-wrap">
+    <h3 id="confirmMsg">Confirmar?</h3>
+    <div class="btn-row">
+      <button class="btn danger" id="btnConfirmYes">Sim, excluir</button>
+      <button class="btn ghost" id="btnConfirmNo">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: texto/backup -->
+<div class="modal-bg" id="modalText">
+  <div class="modal modal-wrap">
+    <button class="modal-close" id="closeModalText">✕</button>
+    <h3 id="textModalTitle">Backup</h3>
+    <textarea id="textModalArea" readonly style="width:100%;height:220px;background:var(--row);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px;font-size:11px;font-family:monospace;"></textarea>
+    <button class="btn secondary" id="btnCopyText" style="margin-top:10px;">Copiar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------------------------------------------------
+   ESTADO / ARMAZENAMENTO
+--------------------------------------------------------- */
+const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+
+const SEED_CATEGORIAS = [
+  ["Cachês e projetos de luz","Receita"],
+  ["Operação de mesa","Receita"],
+  ["Salário","Receita"],
+  ["Outras receitas","Receita"],
+  ["Moradia","Despesa"],
+  ["Contas da casa","Despesa"],
+  ["Alimentação","Despesa"],
+  ["Transporte","Despesa"],
+  ["Saúde","Despesa"],
+  ["Equipamentos e software","Despesa"],
+  ["Impostos e taxas","Despesa"],
+  ["Dívidas e parcelas","Despesa"],
+  ["Lazer","Despesa"],
+  ["Reserva e investimentos","Investimento"],
+  ["Outras despesas","Despesa"],
+  ["Moradia (cartão)","Cartão"],
+  ["Contas da casa (cartão)","Cartão"],
+  ["Alimentação (cartão)","Cartão"],
+  ["Transporte (cartão)","Cartão"],
+  ["Saúde (cartão)","Cartão"],
+  ["Equipamentos e software (cartão)","Cartão"],
+  ["Impostos e taxas (cartão)","Cartão"],
+  ["Dívidas e parcelas (cartão)","Cartão"],
+  ["Lazer (cartão)","Cartão"],
+  ["Outras despesas (cartão)","Cartão"],
+  ["Pagamento de fatura de cartão","Despesa"],
+  ["Mercado","Despesa"],
+  ["Compras","Despesa"],
+  ["Assinaturas","Despesa"],
+].map(([nome,tipo])=>({nome,tipo,planejado:0}));
+
+const DEFAULT_STATE = {
+  categorias: SEED_CATEGORIAS,
+  lancamentos: [],
+  settings: { sheetId:"", clientId:"" }
+};
+
+const LS_KEY = "financas_app_v1";
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return structuredClone(DEFAULT_STATE);
+    const parsed = JSON.parse(raw);
+    return Object.assign(structuredClone(DEFAULT_STATE), parsed);
+  }catch(e){
+    console.warn("estado corrompido, recriando", e);
+    return structuredClone(DEFAULT_STATE);
+  }
+}
+
+let STATE = loadState();
+
+function saveState(){
+  localStorage.setItem(LS_KEY, JSON.stringify(STATE));
+}
+
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+
+/* ---------------------------------------------------------
+   HELPERS DE NEGÓCIO (replicam as fórmulas da planilha)
+--------------------------------------------------------- */
+function tipoDe(categoriaNome){
+  const c = STATE.categorias.find(c=>c.nome===categoriaNome);
+  return c ? c.tipo : "Verificar";
+}
+
+function fmtMoney(v){
+  const n = Number(v)||0;
+  return n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+}
+
+function parseDataISO(d){
+  // d: "yyyy-mm-dd" -> {y,m} (m 1-12)
+  if(!d) return null;
+  const [y,m] = d.split("-").map(Number);
+  return {y,m};
+}
+
+function lancamentosDoMes(mes, ano){
+  return STATE.lancamentos.filter(l=>{
+    const p = parseDataISO(l.data);
+    return p && p.y===ano && p.m===mes;
+  });
+}
+
+function somaTipoMes(tipo, mes, ano){
+  return lancamentosDoMes(mes,ano).filter(l=>tipoDe(l.categoria)===tipo).reduce((s,l)=>s+Number(l.valor||0),0);
+}
+
+function somaTipoPendenteMes(tipo, mes, ano){
+  return lancamentosDoMes(mes,ano).filter(l=>tipoDe(l.categoria)===tipo && l.situacao==="Pendente").reduce((s,l)=>s+Number(l.valor||0),0);
+}
+
+function linhasACorrigir(){
+  return STATE.lancamentos.filter(l=>{
+    const semCampo = !l.data || !l.categoria || l.valor===undefined || l.valor===null || l.valor==="";
+    const tipoRuim = tipoDe(l.categoria)==="Verificar";
+    return semCampo || tipoRuim;
+  }).length;
+}
+
+function faturaEmAberto(){
+  const totalCartao = STATE.lancamentos.filter(l=>tipoDe(l.categoria)==="Cartão").reduce((s,l)=>s+Number(l.valor||0),0);
+  const totalPago = STATE.lancamentos.filter(l=>l.categoria==="Pagamento de fatura de cartão").reduce((s,l)=>s+Number(l.valor||0),0);
+  return totalCartao - totalPago;
+}
+
+function gastoCartaoMes(mes,ano){
+  return somaTipoMes("Cartão", mes, ano);
+}
+
+function investidoAno(ano){
+  let total=0;
+  for(let m=1;m<=12;m++) total += somaTipoMes("Investimento", m, ano);
+  return total;
+}
+
+function computeMes(mes,ano){
+  const receitas = somaTipoMes("Receita",mes,ano);
+  const despesas = somaTipoMes("Despesa",mes,ano);
+  const investido = somaTipoMes("Investimento",mes,ano);
+  const saldo = receitas - despesas - investido;
+  const aReceber = somaTipoPendenteMes("Receita",mes,ano);
+  const aPagar = somaTipoPendenteMes("Despesa",mes,ano);
+  const sobra = receitas>0 ? ((receitas-despesas)/receitas)*100 : 0;
+  return {receitas,despesas,investido,saldo,aReceber,aPagar,sobra};
+}
+
+function categoriaLancadoMes(catNome, mes, ano){
+  return lancamentosDoMes(mes,ano).filter(l=>l.categoria===catNome).reduce((s,l)=>s+Number(l.valor||0),0);
+}
+
+/* ---------------------------------------------------------
+   NAVEGAÇÃO
+--------------------------------------------------------- */
+const views = ["painel","lancar","mes","ano","categorias","ajuda"];
+function showView(name){
+  views.forEach(v=>{
+    document.getElementById("view-"+v).classList.toggle("active", v===name);
+  });
+  document.querySelectorAll("nav.tabbar button").forEach(b=>{
+    b.classList.toggle("active", b.dataset.view===name);
+  });
+  if(name==="painel") renderPainel();
+  if(name==="lancar") renderLancar();
+  if(name==="mes") renderMes();
+  if(name==="ano") renderAno();
+  if(name==="categorias") renderCategorias();
+}
+document.querySelectorAll("nav.tabbar button").forEach(b=>{
+  b.addEventListener("click", ()=>showView(b.dataset.view));
+});
+
+/* ---------------------------------------------------------
+   SELECTS DE PERÍODO (compartilhados)
+--------------------------------------------------------- */
+const now = new Date();
+let CUR_MES = now.getMonth()+1;
+let CUR_ANO = now.getFullYear();
+
+function fillPeriodSelects(selMes, selAno){
+  const mesEl = document.getElementById(selMes);
+  const anoEl = document.getElementById(selAno);
+  mesEl.innerHTML = MESES.map((m,i)=>`<option value="${i+1}">${m}</option>`).join("");
+  mesEl.value = CUR_MES;
+  const anos = new Set([CUR_ANO-1, CUR_ANO, CUR_ANO+1]);
+  STATE.lancamentos.forEach(l=>{const p=parseDataISO(l.data); if(p) anos.add(p.y);});
+  const anosArr = [...anos].sort((a,b)=>a-b);
+  anoEl.innerHTML = anosArr.map(a=>`<option value="${a}">${a}</option>`).join("");
+  anoEl.value = CUR_ANO;
+  mesEl.addEventListener("change", ()=>{CUR_MES=Number(mesEl.value); syncPeriodSelects(); rerenderCurrent();});
+  anoEl.addEventListener("change", ()=>{CUR_ANO=Number(anoEl.value); syncPeriodSelects(); rerenderCurrent();});
+}
+
+function syncPeriodSelects(){
+  ["painelMes","lancMes","mesMes"].forEach(id=>{document.getElementById(id).value=CUR_MES;});
+  ["painelAno","lancAno","mesAno","anoAno"].forEach(id=>{
+    const el = document.getElementById(id);
+    if([...el.options].some(o=>Number(o.value)===CUR_ANO)) el.value=CUR_ANO;
+  });
+}
+
+function rerenderCurrent(){
+  const active = views.find(v=>document.getElementById("view-"+v).classList.contains("active"));
+  showView(active);
+}
+
+/* ---------------------------------------------------------
+   RENDER: PAINEL
+--------------------------------------------------------- */
+let chartDonut, chartBar, chartLine;
+
+function renderPainel(){
+  const mes = Number(document.getElementById("painelMes").value);
+  const ano = Number(document.getElementById("painelAno").value);
+  const m = computeMes(mes,ano);
+
+  document.getElementById("kpiReceitas").textContent = fmtMoney(m.receitas);
+  document.getElementById("kpiDespesas").textContent = fmtMoney(m.despesas);
+  document.getElementById("kpiSaldo").textContent = fmtMoney(m.saldo);
+  document.getElementById("kpiSobra").textContent = Math.round(m.sobra)+"%";
+  document.getElementById("kpiReceber").textContent = m.aReceber>0 ? fmtMoney(m.aReceber) : "-";
+  document.getElementById("kpiPagar").textContent = m.aPagar>0 ? fmtMoney(m.aPagar) : "-";
+  document.getElementById("kpiInvestMes").textContent = fmtMoney(m.investido);
+  document.getElementById("kpiInvestAno").textContent = fmtMoney(investidoAno(ano));
+  document.getElementById("kpiCartaoMes").textContent = fmtMoney(gastoCartaoMes(mes,ano));
+  document.getElementById("kpiFatura").textContent = fmtMoney(faturaEmAberto());
+
+  const linhas = linhasACorrigir();
+  const warnEl = document.getElementById("warnLinhas");
+  if(linhas>0){
+    warnEl.style.display="block";
+    warnEl.textContent = `⚠ ${linhas} lançamento(s) para corrigir (sem data, categoria ou valor)`;
+  } else {
+    warnEl.style.display="none";
+  }
+
+  // maiores despesas do mês (por categoria, tipo Despesa ou Cartão)
+  const porCategoria = {};
+  lancamentosDoMes(mes,ano).forEach(l=>{
+    const t = tipoDe(l.categoria);
+    if(t==="Despesa" || t==="Cartão"){
+      porCategoria[l.categoria] = (porCategoria[l.categoria]||0) + Number(l.valor||0);
+    }
+  });
+  const entries = Object.entries(porCategoria).sort((a,b)=>b[1]-a[1]);
+  const total = entries.reduce((s,[,v])=>s+v,0);
+  const palette = ["#6366F1","#E879F9","#22D3EE","#FBBF24","#34D399","#FB7185","#FB923C","#A78BFA","#818CF8","#F1F3FF"];
+  const listEl = document.getElementById("despesasList");
+  listEl.innerHTML = entries.slice(0,8).map(([cat,val],i)=>{
+    const pct = total>0 ? (val/total*100) : 0;
+    return `<div class="list-row" style="display:block;">
+      <div style="display:flex;justify-content:space-between;">
+        <span class="cat">${cat}</span><span>${fmtMoney(val)}</span>
+      </div>
+      <div class="bar"><i style="width:${pct}%;background:${palette[i%palette.length]}"></i></div>
+    </div>`;
+  }).join("") || `<div class="meta">Sem despesas lançadas neste mês.</div>`;
+
+  // donut chart
+  if(typeof Chart === "undefined"){ return; }
+  const donutCtx = document.getElementById("chartDonut");
+  const donutData = entries.slice(0,8);
+  if(chartDonut) chartDonut.destroy();
+  chartDonut = new Chart(donutCtx, {
+    type:"doughnut",
+    data:{
+      labels: donutData.map(([c])=>c),
+      datasets:[{data:donutData.map(([,v])=>v), backgroundColor:palette, borderWidth:0}]
+    },
+    options:{plugins:{legend:{position:"bottom",labels:{color:"#9CA3D4",boxWidth:10,font:{size:10}}}}}
+  });
+
+  // bar chart: receitas x despesas por mês do ano selecionado
+  const recPorMes=[], despPorMes=[];
+  for(let mm=1;mm<=12;mm++){
+    recPorMes.push(somaTipoMes("Receita",mm,ano));
+    despPorMes.push(somaTipoMes("Despesa",mm,ano));
+  }
+  const barCtx = document.getElementById("chartBar");
+  if(chartBar) chartBar.destroy();
+  chartBar = new Chart(barCtx,{
+    type:"bar",
+    data:{labels:MESES.map(m=>m.slice(0,3)), datasets:[
+      {label:"Receitas", data:recPorMes, backgroundColor:"#34D399"},
+      {label:"Despesas", data:despPorMes, backgroundColor:"#E879F9"}
+    ]},
+    options:{scales:{x:{ticks:{color:"#9CA3D4"},grid:{color:"#2C3170"}},y:{ticks:{color:"#9CA3D4"},grid:{color:"#2C3170"}}},
+      plugins:{legend:{labels:{color:"#9CA3D4"}}}}
+  });
+
+  // line chart: saldo acumulado no ano
+  let acumulado=0; const saldoAcum=[];
+  for(let mm=1;mm<=12;mm++){
+    const mmComp = computeMes(mm,ano);
+    acumulado += mmComp.saldo;
+    saldoAcum.push(acumulado);
+  }
+  const lineCtx = document.getElementById("chartLine");
+  if(chartLine) chartLine.destroy();
+  chartLine = new Chart(lineCtx,{
+    type:"line",
+    data:{labels:MESES.map(m=>m.slice(0,3)), datasets:[{label:"Saldo acumulado", data:saldoAcum, borderColor:"#6366F1", backgroundColor:"rgba(99,102,241,.15)", fill:true, tension:.3}]},
+    options:{scales:{x:{ticks:{color:"#9CA3D4"},grid:{color:"#2C3170"}},y:{ticks:{color:"#9CA3D4"},grid:{color:"#2C3170"}}},
+      plugins:{legend:{labels:{color:"#9CA3D4"}}}}
+  });
+}
+
+/* ---------------------------------------------------------
+   RENDER: LANÇAMENTOS (lista)
+--------------------------------------------------------- */
+function renderLancar(){
+  const mes = Number(document.getElementById("lancMes").value);
+  const ano = Number(document.getElementById("lancAno").value);
+  const lista = lancamentosDoMes(mes,ano).slice().sort((a,b)=> (a.data<b.data?1:-1));
+  const el = document.getElementById("lancList");
+  if(lista.length===0){
+    el.innerHTML = `<div class="card"><div class="meta">Nenhum lançamento neste período. Toque em + para adicionar.</div></div>`;
+    return;
+  }
+  el.innerHTML = lista.map(l=>{
+    const tipo = tipoDe(l.categoria);
+    let cls = "pos";
+    if(tipo==="Despesa") cls="neg";
+    else if(tipo==="Investimento") cls="inv";
+    else if(tipo==="Cartão") cls="cart";
+    const sinal = (tipo==="Despesa"||tipo==="Cartão") ? "- " : (tipo==="Investimento" ? "» " : "+ ");
+    return `<div class="entry">
+      <div class="left">
+        <div class="desc">${l.descricao||"(sem descrição)"}</div>
+        <div class="sub">${l.data.split("-").reverse().join("/")} · ${l.categoria} · <span class="pill ${tipo}">${tipo}</span> ${l.situacao==="Pendente"?'<span class="pill Pendente">Pendente</span>':""}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <div class="valor ${cls}">${sinal}${fmtMoney(l.valor)}</div>
+        <div class="actions">
+          <button class="icobtn-sm" onclick="editarLancamento('${l.id}')">✏️</button>
+          <button class="icobtn-sm" onclick="excluirLancamento('${l.id}')">🗑️</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function excluirLancamento(id){
+  if(!(await askConfirm("Excluir este lançamento?"))) return;
+  STATE.lancamentos = STATE.lancamentos.filter(l=>l.id!==id);
+  saveState();
+  renderLancar();
+  toast("Lançamento excluído");
+}
+
+let editingId = null;
+function editarLancamento(id){
+  const l = STATE.lancamentos.find(l=>l.id===id);
+  if(!l) return;
+  editingId = id;
+  document.getElementById("modalLancTitle").textContent = "Editar lançamento";
+  document.getElementById("fData").value = l.data;
+  document.getElementById("fDescricao").value = l.descricao;
+  fillCategoriaSelect();
+  document.getElementById("fCategoria").value = l.categoria;
+  document.getElementById("fTipo").value = tipoDe(l.categoria);
+  document.getElementById("fValor").value = l.valor;
+  document.getElementById("fSituacao").value = l.situacao;
+  openModal("modalLanc");
+}
+
+/* ---------------------------------------------------------
+   RENDER: MÊS
+--------------------------------------------------------- */
+function renderMes(){
+  const mes = Number(document.getElementById("mesMes").value);
+  const ano = Number(document.getElementById("mesAno").value);
+  const body = document.getElementById("mesTableBody");
+  body.innerHTML = STATE.categorias.map(c=>{
+    const lancado = categoriaLancadoMes(c.nome, mes, ano);
+    const planejado = Number(c.planejado||0);
+    let dif;
+    if(c.tipo==="Receita"||c.tipo==="Investimento") dif = lancado - planejado;
+    else dif = planejado - lancado;
+    const difColor = dif>=0 ? "var(--receita)" : "var(--despesa2)";
+    return `<tr>
+      <td>${c.nome}</td>
+      <td><span class="pill ${c.tipo}">${c.tipo}</span></td>
+      <td>${planejado>0?fmtMoney(planejado):"-"}</td>
+      <td>${lancado>0?fmtMoney(lancado):"-"}</td>
+      <td style="color:${difColor}">${(planejado>0||lancado>0)?fmtMoney(dif):"-"}</td>
+    </tr>`;
+  }).join("");
+}
+
+/* ---------------------------------------------------------
+   RENDER: ANO
+--------------------------------------------------------- */
+let chartAnoBar, chartAnoLine;
+function renderAno(){
+  const ano = Number(document.getElementById("anoAno").value);
+  const rec=[], desp=[], saldo=[], inv=[];
+  let acumulado=0; const saldoAcum=[];
+  for(let m=1;m<=12;m++){
+    const r = somaTipoMes("Receita",m,ano);
+    const d = somaTipoMes("Despesa",m,ano);
+    const i = somaTipoMes("Investimento",m,ano);
+    const s = r-d-i;
+    rec.push(r); desp.push(d); inv.push(i); saldo.push(s);
+    acumulado+=s; saldoAcum.push(acumulado);
+  }
+  const sum=arr=>arr.reduce((a,b)=>a+b,0);
+  const resumoTbl = document.getElementById("anoResumoTbl");
+  const headerRow = `<tr><th>Resumo</th>${MESES.map(m=>`<th>${m.slice(0,3)}</th>`).join("")}<th>Total</th></tr>`;
+  function row(label, arr, highlight){
+    return `<tr><td>${label}</td>${arr.map(v=>`<td${highlight?` style="color:${v>=0?'var(--receita)':'var(--despesa2)'}"`:''}>${v?fmtMoney(v):"-"}</td>`).join("")}<td><b>${fmtMoney(sum(arr))}</b></td></tr>`;
+  }
+  resumoTbl.innerHTML = headerRow + row("Receitas",rec) + row("Despesas",desp) + row("Saldo",saldo,true) + row("Saldo acumulado",saldoAcum,true) + row("Investido",inv);
+
+  // por categoria x mês (precisa rodar mesmo sem Chart.js)
+  const catTbl = document.getElementById("anoCatTbl");
+  let catHtml = `<tr><th>Categoria</th>${MESES.map(m=>`<th>${m.slice(0,3)}</th>`).join("")}<th>Total</th></tr>`;
+  STATE.categorias.forEach(c=>{
+    const vals=[];
+    for(let m=1;m<=12;m++) vals.push(categoriaLancadoMes(c.nome,m,ano));
+    const t = sum(vals);
+    if(t===0) return;
+    catHtml += `<tr><td>${c.nome}</td>${vals.map(v=>`<td>${v?fmtMoney(v):"-"}</td>`).join("")}<td><b>${fmtMoney(t)}</b></td></tr>`;
+  });
+  catTbl.innerHTML = catHtml;
+
+  if(typeof Chart === "undefined"){ return; }
+  if(chartAnoBar) chartAnoBar.destroy();
+  chartAnoBar = new Chart(document.getElementById("chartAnoBar"),{
+    type:"bar",
+    data:{labels:MESES.map(m=>m.slice(0,3)), datasets:[
+      {label:"Receitas",data:rec,backgroundColor:"#34D399"},
+      {label:"Despesas",data:desp,backgroundColor:"#E879F9"}
+    ]},
+    options:{scales:{x:{ticks:{color:"#9CA3D4"},grid:{color:"#2C3170"}},y:{ticks:{color:"#9CA3D4"},grid:{color:"#2C3170"}}},plugins:{legend:{labels:{color:"#9CA3D4"}}}}
+  });
+  if(chartAnoLine) chartAnoLine.destroy();
+  chartAnoLine = new Chart(document.getElementById("chartAnoLine"),{
+    type:"line",
+    data:{labels:MESES.map(m=>m.slice(0,3)), datasets:[{label:"Saldo acumulado",data:saldoAcum,borderColor:"#6366F1",backgroundColor:"rgba(99,102,241,.15)",fill:true,tension:.3}]},
+    options:{scales:{x:{ticks:{color:"#9CA3D4"},grid:{color:"#2C3170"}},y:{ticks:{color:"#9CA3D4"},grid:{color:"#2C3170"}}},plugins:{legend:{labels:{color:"#9CA3D4"}}}}
+  });
+}
+
+/* ---------------------------------------------------------
+   RENDER: CATEGORIAS
+--------------------------------------------------------- */
+function renderCategorias(){
+  const el = document.getElementById("catList");
+  el.innerHTML = STATE.categorias.map((c,i)=>`
+    <div class="list-row">
+      <div>
+        <div class="cat">${c.nome}</div>
+        <div class="meta"><span class="pill ${c.tipo}">${c.tipo}</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <input type="number" step="0.01" value="${c.planejado||0}" style="width:90px;background:var(--row);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 8px;font-size:12px;" onchange="atualizarPlanejado(${i}, this.value)">
+        <button class="icobtn-sm" onclick="excluirCategoria(${i})">🗑️</button>
+      </div>
+    </div>
+  `).join("");
+}
+function atualizarPlanejado(i, val){
+  STATE.categorias[i].planejado = Number(val)||0;
+  saveState();
+}
+async function excluirCategoria(i){
+  const c = STATE.categorias[i];
+  const usada = STATE.lancamentos.some(l=>l.categoria===c.nome);
+  const msg = usada
+    ? `Existem lançamentos usando "${c.nome}". Excluir mesmo assim?`
+    : `Excluir a categoria "${c.nome}"?`;
+  if(!(await askConfirm(msg))) return;
+  STATE.categorias.splice(i,1);
+  saveState();
+  renderCategorias();
+}
+document.getElementById("btnAddCat").addEventListener("click", ()=>{
+  const nome = document.getElementById("novaCatNome").value.trim();
+  const tipo = document.getElementById("novaCatTipo").value;
+  if(!nome){ toast("Digite um nome para a categoria"); return; }
+  if(STATE.categorias.some(c=>c.nome.toLowerCase()===nome.toLowerCase())){ toast("Essa categoria já existe"); return; }
+  STATE.categorias.push({nome,tipo,planejado:0});
+  saveState();
+  document.getElementById("novaCatNome").value="";
+  renderCategorias();
+  toast("Categoria adicionada");
+});
+
+/* ---------------------------------------------------------
+   MODAL: NOVO LANÇAMENTO
+--------------------------------------------------------- */
+function openModal(id){ document.getElementById(id).classList.add("open"); }
+function closeModal(id){ document.getElementById(id).classList.remove("open"); }
+
+function fillCategoriaSelect(){
+  const sel = document.getElementById("fCategoria");
+  sel.innerHTML = STATE.categorias.map(c=>`<option value="${c.nome}">${c.nome}</option>`).join("");
+}
+
+document.getElementById("fCategoria").addEventListener("change", (e)=>{
+  document.getElementById("fTipo").value = tipoDe(e.target.value);
+});
+
+document.getElementById("fabAdd").addEventListener("click", ()=>{
+  editingId = null;
+  document.getElementById("modalLancTitle").textContent = "Novo lançamento";
+  document.getElementById("fData").value = new Date().toISOString().slice(0,10);
+  document.getElementById("fDescricao").value = "";
+  fillCategoriaSelect();
+  document.getElementById("fCategoria").selectedIndex = 0;
+  document.getElementById("fTipo").value = tipoDe(document.getElementById("fCategoria").value);
+  document.getElementById("fValor").value = "";
+  document.getElementById("fSituacao").value = "Pago/Recebido";
+  openModal("modalLanc");
+});
+document.getElementById("closeModalLanc").addEventListener("click", ()=>closeModal("modalLanc"));
+document.getElementById("btnCancelarLanc").addEventListener("click", ()=>closeModal("modalLanc"));
+
+document.getElementById("btnSalvarLanc").addEventListener("click", ()=>{
+  const data = document.getElementById("fData").value;
+  const descricao = document.getElementById("fDescricao").value.trim();
+  const categoria = document.getElementById("fCategoria").value;
+  const valor = Number(document.getElementById("fValor").value);
+  const situacao = document.getElementById("fSituacao").value;
+  if(!data || !categoria || !valor){ toast("Preencha data, categoria e valor"); return; }
+  if(editingId){
+    const l = STATE.lancamentos.find(l=>l.id===editingId);
+    Object.assign(l, {data,descricao,categoria,valor,situacao});
+    toast("Lançamento atualizado");
+  } else {
+    STATE.lancamentos.push({id:uid(),data,descricao,categoria,valor,situacao});
+    toast("Lançamento salvo");
+  }
+  saveState();
+  closeModal("modalLanc");
+  rerenderCurrent();
+  maybeAutoPush();
+});
+
+/* ---------------------------------------------------------
+   CONFIRM / TEXT MODAL (substitui confirm()/prompt() nativos,
+   que o visualizador de artifacts bloqueia)
+--------------------------------------------------------- */
+let confirmResolver = null;
+function askConfirm(msg){
+  document.getElementById("confirmMsg").textContent = msg;
+  openModal("modalConfirm");
+  return new Promise(resolve=>{ confirmResolver = resolve; });
+}
+document.getElementById("btnConfirmYes").addEventListener("click", ()=>{
+  closeModal("modalConfirm");
+  if(confirmResolver) confirmResolver(true);
+  confirmResolver = null;
+});
+document.getElementById("btnConfirmNo").addEventListener("click", ()=>{
+  closeModal("modalConfirm");
+  if(confirmResolver) confirmResolver(false);
+  confirmResolver = null;
+});
+
+function showTextModal(title, text){
+  document.getElementById("textModalTitle").textContent = title;
+  document.getElementById("textModalArea").value = text;
+  openModal("modalText");
+}
+document.getElementById("closeModalText").addEventListener("click", ()=>closeModal("modalText"));
+document.getElementById("btnCopyText").addEventListener("click", async ()=>{
+  const area = document.getElementById("textModalArea");
+  area.select();
+  try{
+    await navigator.clipboard.writeText(area.value);
+    toast("Copiado!");
+  }catch(e){
+    toast("Selecione o texto e copie manualmente (Ctrl+C)");
+  }
+});
+
+/* ---------------------------------------------------------
+   TOAST
+--------------------------------------------------------- */
+let toastTimer;
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove("show"), 2200);
+}
+
+/* ---------------------------------------------------------
+   CONFIGURAÇÕES / GOOGLE SHEETS SYNC
+--------------------------------------------------------- */
+document.getElementById("btnSettings").addEventListener("click", ()=>{
+  document.getElementById("cfgSheetId").value = STATE.settings.sheetId||"";
+  document.getElementById("cfgClientId").value = STATE.settings.clientId||"";
+  document.getElementById("originHint").textContent = window.location.origin + window.location.pathname;
+  openModal("modalConfig");
+});
+document.getElementById("closeModalConfig").addEventListener("click", ()=>{
+  STATE.settings.sheetId = document.getElementById("cfgSheetId").value.trim();
+  STATE.settings.clientId = document.getElementById("cfgClientId").value.trim();
+  saveState();
+  closeModal("modalConfig");
+});
+
+let gisTokenClient = null;
+let accessToken = null;
+
+function setSyncStatus(connected){
+  document.getElementById("syncDot").classList.toggle("on", !!connected);
+  document.getElementById("syncLabel").textContent = connected ? "sincronizado" : "local";
+}
+
+function loadGisScript(){
+  return new Promise((resolve,reject)=>{
+    if(window.google && window.google.accounts && window.google.accounts.oauth2){ resolve(); return; }
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+document.getElementById("btnConectarGoogle").addEventListener("click", async ()=>{
+  const clientId = document.getElementById("cfgClientId").value.trim();
+  const sheetId = document.getElementById("cfgSheetId").value.trim();
+  if(!clientId || !sheetId){ toast("Preencha o ID da planilha e o Client ID"); return; }
+  STATE.settings.clientId = clientId;
+  STATE.settings.sheetId = sheetId;
+  saveState();
+  try{
+    await loadGisScript();
+  }catch(e){
+    toast("Sem internet: não foi possível carregar o login do Google");
+    return;
+  }
+  gisTokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: "https://www.googleapis.com/auth/spreadsheets",
+    callback: (resp)=>{
+      if(resp.error){ toast("Falha ao conectar: "+resp.error); return; }
+      accessToken = resp.access_token;
+      setSyncStatus(true);
+      toast("Conectado ao Google! Use Importar/Enviar.");
+    }
+  });
+  gisTokenClient.requestAccessToken();
+});
+
+function sheetsUrl(range){
+  return `https://sheets.googleapis.com/v4/spreadsheets/${STATE.settings.sheetId}/values/${encodeURIComponent(range)}`;
+}
+
+async function sheetsGet(range){
+  const res = await fetch(sheetsUrl(range), { headers:{ Authorization:`Bearer ${accessToken}` } });
+  if(!res.ok) throw new Error("Erro ao ler planilha: "+res.status);
+  return res.json();
+}
+async function sheetsPut(range, values){
+  const res = await fetch(sheetsUrl(range)+"?valueInputOption=USER_ENTERED", {
+    method:"PUT",
+    headers:{ Authorization:`Bearer ${accessToken}`, "Content-Type":"application/json" },
+    body: JSON.stringify({ range, majorDimension:"ROWS", values })
+  });
+  if(!res.ok) throw new Error("Erro ao escrever na planilha: "+res.status);
+  return res.json();
+}
+async function sheetsAppend(range, values){
+  const res = await fetch(sheetsUrl(range)+":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", {
+    method:"POST",
+    headers:{ Authorization:`Bearer ${accessToken}`, "Content-Type":"application/json" },
+    body: JSON.stringify({ range, majorDimension:"ROWS", values })
+  });
+  if(!res.ok) throw new Error("Erro ao adicionar na planilha: "+res.status);
+  return res.json();
+}
+
+function excelDateToISO(serial){
+  if(typeof serial === "string" && serial.includes("-")) return serial; // já é data
+  const epoch = new Date(Date.UTC(1899,11,30));
+  const d = new Date(epoch.getTime() + Number(serial)*86400000);
+  return d.toISOString().slice(0,10);
+}
+function isoToExcelDate(iso){
+  const epoch = new Date(Date.UTC(1899,11,30));
+  const d = new Date(iso+"T00:00:00Z");
+  return Math.round((d-epoch)/86400000);
+}
+
+async function ensureConnected(){
+  if(!STATE.settings.clientId || !STATE.settings.sheetId){ toast("Configure o Client ID e o ID da planilha primeiro"); return false; }
+  if(accessToken) return true;
+  toast("Conecte ao Google primeiro (botão Conectar)");
+  return false;
+}
+
+document.getElementById("btnSyncPull").addEventListener("click", async ()=>{
+  if(!(await ensureConnected())) return;
+  try{
+    toast("Importando da planilha...");
+    const cats = await sheetsGet("Categorias!A5:C34");
+    const newCats = (cats.values||[]).filter(r=>r[0]).map(r=>({nome:r[0], tipo:r[1]||"Despesa", planejado:Number(r[2])||0}));
+    if(newCats.length) STATE.categorias = newCats;
+
+    const lancs = await sheetsGet("Lançamentos!A5:F1004");
+    const newLancs = (lancs.values||[]).filter(r=>r[0] && r[2]).map(r=>({
+      id: uid(),
+      data: excelDateToISO(r[0]),
+      descricao: r[1]||"",
+      categoria: r[2],
+      valor: Number(r[4])||0,
+      situacao: r[5] || "Pago/Recebido"
+    }));
+    STATE.lancamentos = newLancs;
+    saveState();
+    setSyncStatus(true);
+    toast(`Importado: ${newCats.length} categorias, ${newLancs.length} lançamentos`);
+    rerenderCurrent();
+  }catch(e){
+    console.error(e);
+    toast("Erro ao importar: "+e.message);
+  }
+});
+
+document.getElementById("btnSyncPush").addEventListener("click", async ()=>{
+  if(!(await ensureConnected())) return;
+  try{
+    toast("Enviando para a planilha...");
+    const catRows = STATE.categorias.map(c=>[c.nome,c.tipo,c.planejado||""]);
+    await sheetsPut(`Categorias!A5:C${4+catRows.length}`, catRows);
+
+    const lancRows = STATE.lancamentos.map(l=>[
+      isoToExcelDate(l.data), l.descricao||"", l.categoria,
+      `=IF(C${1}="","",IFERROR(INDEX(Categorias!$B$5:$B$34,MATCH(C${1},Categorias!$A$5:$A$34,0))&"","Verificar"))`,
+      l.valor, l.situacao
+    ]);
+    // corrige a referência de linha da fórmula por linha
+    const lancRowsFixed = STATE.lancamentos.map((l,i)=>{
+      const row = 5+i;
+      return [
+        isoToExcelDate(l.data), l.descricao||"", l.categoria,
+        `=IF(C${row}="","",IFERROR(INDEX(Categorias!$B$5:$B$34,MATCH(C${row},Categorias!$A$5:$A$34,0))&"","Verificar"))`,
+        l.valor, l.situacao
+      ];
+    });
+    await sheetsPut(`Lançamentos!A5:F${4+lancRowsFixed.length}`, lancRowsFixed);
+    setSyncStatus(true);
+    toast("Enviado para a planilha com sucesso!");
+  }catch(e){
+    console.error(e);
+    toast("Erro ao enviar: "+e.message);
+  }
+});
+
+function maybeAutoPush(){
+  // envio automático silencioso, se já conectado
+  if(accessToken && STATE.settings.sheetId){
+    document.getElementById("btnSyncPush").click();
+  }
+}
+
+let downloadsCap = null;
+window.claude && window.claude.use && window.claude.use("downloads").then(d=>{ downloadsCap = d; });
+
+document.getElementById("btnExportJson").addEventListener("click", async ()=>{
+  const data = JSON.stringify(STATE,null,2);
+  if(downloadsCap){
+    try{
+      await downloadsCap.save({filename:"backup-financas.json", data});
+      toast("Backup salvo");
+      return;
+    }catch(e){ console.warn(e); }
+  }
+  // sem a capacidade de download (ex: fora do visualizador): mostra o JSON para copiar
+  showTextModal("Backup (copie o texto abaixo)", data);
+});
+document.getElementById("btnResetAll").addEventListener("click", async ()=>{
+  if(!(await askConfirm("Isso vai apagar TODOS os lançamentos e categorias deste aparelho. Continuar?"))) return;
+  STATE = structuredClone(DEFAULT_STATE);
+  saveState();
+  closeModal("modalConfig");
+  rerenderCurrent();
+  toast("Dados locais apagados");
+});
+
+/* ---------------------------------------------------------
+   INIT
+--------------------------------------------------------- */
+function init(){
+  fillPeriodSelects("painelMes","painelAno");
+  fillPeriodSelects("lancMes","lancAno");
+  fillPeriodSelects("mesMes","mesAno");
+  const anoAnoSel = document.getElementById("anoAno");
+  anoAnoSel.innerHTML = document.getElementById("painelAno").innerHTML;
+  anoAnoSel.value = CUR_ANO;
+  anoAnoSel.addEventListener("change", renderAno);
+
+  renderPainel();
+
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("service-worker.js").catch(()=>{});
+  }
+}
+init();
+</script>
+</body>
+</html>

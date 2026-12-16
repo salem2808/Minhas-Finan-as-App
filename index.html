@@ -1212,7 +1212,14 @@ function sheetsUrl(range){
 
 async function sheetsGet(range){
   const res = await fetch(sheetsUrl(range), { headers:{ Authorization:`Bearer ${accessToken}` } });
-  if(!res.ok) throw new Error("Erro ao ler planilha: "+res.status);
+  if(!res.ok){
+    let detail = res.status;
+    try{
+      const body = await res.json();
+      if(body && body.error && body.error.message) detail = res.status+" - "+body.error.message;
+    }catch(e){}
+    throw new Error("Erro ao ler planilha ("+range+"): "+detail);
+  }
   return res.json();
 }
 async function sheetsPut(range, values){

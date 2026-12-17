@@ -1211,7 +1211,7 @@ function sheetsUrl(range){
 }
 
 async function sheetsGet(range){
-  const res = await fetch(sheetsUrl(range), { headers:{ Authorization:`Bearer ${accessToken}` } });
+  const res = await fetch(sheetsUrl(range)+"?valueRenderOption=UNFORMATTED_VALUE", { headers:{ Authorization:`Bearer ${accessToken}` } });
   if(!res.ok){
     let detail = res.status;
     try{
@@ -1242,10 +1242,25 @@ async function sheetsAppend(range, values){
 }
 
 function excelDateToISO(serial){
-  if(typeof serial === "string" && serial.includes("-")) return serial; // já é data
-  const epoch = new Date(Date.UTC(1899,11,30));
-  const d = new Date(epoch.getTime() + Number(serial)*86400000);
-  return d.toISOString().slice(0,10);
+  if(typeof serial === "string"){
+    // já em ISO (yyyy-mm-dd)
+    if(/^\d{4}-\d{2}-\d{2}$/.test(serial.trim())) return serial.trim();
+    // formato brasileiro dd/mm/yyyy (ou d/m/yyyy) — o que a API do Sheets costuma devolver
+    const m = serial.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if(m){
+      const [,d,mo,y] = m;
+      return `${y}-${mo.padStart(2,"0")}-${d.padStart(2,"0")}`;
+    }
+  }
+  // número serial do Excel/Sheets (dias desde 30/12/1899)
+  const num = Number(serial);
+  if(!isNaN(num) && num>0){
+    const epoch = new Date(Date.UTC(1899,11,30));
+    const d = new Date(epoch.getTime() + num*86400000);
+    if(!isNaN(d.getTime())) return d.toISOString().slice(0,10);
+  }
+  // não deu pra entender a data: usa hoje, pra não travar a importação
+  return new Date().toISOString().slice(0,10);
 }
 function isoToExcelDate(iso){
   const epoch = new Date(Date.UTC(1899,11,30));

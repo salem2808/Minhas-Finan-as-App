@@ -1,4 +1,4 @@
-const CACHE = "financas-v1";
+const CACHE = "financas-v2";
 const CORE = ["./", "./index.html", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -18,6 +18,24 @@ self.addEventListener("fetch", (e) => {
   if (url.hostname.includes("googleapis.com") || url.hostname.includes("accounts.google.com")) {
     return;
   }
+  // Network-first para o HTML/raiz: garante que a versão mais nova do app
+  // sempre seja usada assim que publicada, caindo pro cache só se estiver offline.
+  const isPage = e.request.mode === "navigate" || url.pathname.endsWith("index.html") || url.pathname.endsWith("/");
+  if (isPage) {
+    e.respondWith(
+      fetch(e.request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(e.request))
+    );
+    return;
+  }
+  // Demais arquivos (ícones, manifest): cache-first com atualização em segundo plano.
   e.respondWith(
     caches.match(e.request).then((cached) => {
       const fetchPromise = fetch(e.request)

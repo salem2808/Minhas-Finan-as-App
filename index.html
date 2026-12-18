@@ -516,25 +516,20 @@ input::placeholder{color:var(--muted2);}
     </div>
 
     <div class="field">
-      <label>ID da planilha (Google Sheets)</label>
-      <input type="text" id="cfgSheetId" placeholder="Cole aqui o ID da URL da planilha">
-    </div>
-    <div class="field">
-      <label>Client ID OAuth (Google Cloud)</label>
-      <input type="text" id="cfgClientId" placeholder="xxxxxxxx.apps.googleusercontent.com">
+      <label>Link do Apps Script (Web App)</label>
+      <input type="text" id="cfgScriptUrl" placeholder="https://script.google.com/macros/s/..../exec">
     </div>
 
-    <button class="btn" id="btnConectarGoogle">Conectar ao Google</button>
     <div class="btn-row">
       <button class="btn secondary small" id="btnSyncPull">⬇️ Importar da planilha</button>
       <button class="btn secondary small" id="btnSyncPush">⬆️ Enviar para a planilha</button>
     </div>
 
     <div class="sync-box" style="margin-top:14px;">
-      <b>Como obter o Client ID:</b> acesse console.cloud.google.com → crie um projeto → ative a
-      "Google Sheets API" → em "Credenciais", crie um "ID do cliente OAuth" do tipo
-      <b>Aplicativo da Web</b> → em "Origens JavaScript autorizadas" adicione o endereço deste app:
-      <div id="originHint" style="margin-top:6px;word-break:break-all;color:var(--accent-soft);"></div>
+      <b>Como obter esse link:</b> na sua planilha, abra Extensões → Apps Script → Implantar →
+      Nova implantação → tipo <b>App da Web</b> → em "Executar como" escolha <b>Eu</b> e em
+      "Quem pode acessar" escolha <b>Qualquer pessoa</b> → Implantar → copie o link gerado e cole aqui.
+      Não precisa mais de Client ID nem de ID da planilha separado — só desse link.
     </div>
 
     <h3 style="margin-top:18px;">Dados locais</h3>
@@ -607,7 +602,7 @@ const SEED_CATEGORIAS = [
 const DEFAULT_STATE = {
   categorias: SEED_CATEGORIAS,
   lancamentos: [],
-  settings: { sheetId:"", clientId:"" }
+  settings: { scriptUrl:"" }
 };
 
 const LS_KEY = "financas_app_v1";
@@ -1149,96 +1144,35 @@ function toast(msg){
    CONFIGURAÇÕES / GOOGLE SHEETS SYNC
 --------------------------------------------------------- */
 document.getElementById("btnSettings").addEventListener("click", ()=>{
-  document.getElementById("cfgSheetId").value = STATE.settings.sheetId||"";
-  document.getElementById("cfgClientId").value = STATE.settings.clientId||"";
-  document.getElementById("originHint").textContent = window.location.origin + window.location.pathname;
+  document.getElementById("cfgScriptUrl").value = STATE.settings.scriptUrl||"";
   openModal("modalConfig");
 });
 document.getElementById("closeModalConfig").addEventListener("click", ()=>{
-  STATE.settings.sheetId = document.getElementById("cfgSheetId").value.trim();
-  STATE.settings.clientId = document.getElementById("cfgClientId").value.trim();
+  STATE.settings.scriptUrl = document.getElementById("cfgScriptUrl").value.trim();
   saveState();
   closeModal("modalConfig");
 });
-
-let gisTokenClient = null;
-let accessToken = null;
 
 function setSyncStatus(connected){
   document.getElementById("syncDot").classList.toggle("on", !!connected);
   document.getElementById("syncLabel").textContent = connected ? "sincronizado" : "local";
 }
 
-function loadGisScript(){
-  return new Promise((resolve,reject)=>{
-    if(window.google && window.google.accounts && window.google.accounts.oauth2){ resolve(); return; }
-    const s = document.createElement("script");
-    s.src = "https://accounts.google.com/gsi/client";
-    s.onload = resolve;
-    s.onerror = reject;
-    document.head.appendChild(s);
-  });
-}
-
-document.getElementById("btnConectarGoogle").addEventListener("click", async ()=>{
-  const clientId = document.getElementById("cfgClientId").value.trim();
-  const sheetId = document.getElementById("cfgSheetId").value.trim();
-  if(!clientId || !sheetId){ toast("Preencha o ID da planilha e o Client ID"); return; }
-  STATE.settings.clientId = clientId;
-  STATE.settings.sheetId = sheetId;
-  saveState();
-  try{
-    await loadGisScript();
-  }catch(e){
-    toast("Sem internet: não foi possível carregar o login do Google");
-    return;
-  }
-  gisTokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: clientId,
-    scope: "https://www.googleapis.com/auth/spreadsheets",
-    callback: (resp)=>{
-      if(resp.error){ toast("Falha ao conectar: "+resp.error); return; }
-      accessToken = resp.access_token;
-      setSyncStatus(true);
-      toast("Conectado ao Google! Use Importar/Enviar.");
-    }
-  });
-  gisTokenClient.requestAccessToken();
-});
-
-function sheetsUrl(range){
-  return `https://sheets.googleapis.com/v4/spreadsheets/${STATE.settings.sheetId}/values/${encodeURIComponent(range)}`;
-}
-
-async function sheetsGet(range){
-  const res = await fetch(sheetsUrl(range)+"?valueRenderOption=UNFORMATTED_VALUE", { headers:{ Authorization:`Bearer ${accessToken}` } });
-  if(!res.ok){
-    let detail = res.status;
-    try{
-      const body = await res.json();
-      if(body && body.error && body.error.message) detail = res.status+" - "+body.error.message;
-    }catch(e){}
-    throw new Error("Erro ao ler planilha ("+range+"): "+detail);
-  }
-  return res.json();
-}
-async function sheetsPut(range, values){
-  const res = await fetch(sheetsUrl(range)+"?valueInputOption=USER_ENTERED", {
-    method:"PUT",
-    headers:{ Authorization:`Bearer ${accessToken}`, "Content-Type":"application/json" },
-    body: JSON.stringify({ range, majorDimension:"ROWS", values })
-  });
-  if(!res.ok) throw new Error("Erro ao escrever na planilha: "+res.status);
-  return res.json();
-}
-async function sheetsAppend(range, values){
-  const res = await fetch(sheetsUrl(range)+":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", {
+// Fala com o Apps Script publicado como "App da Web" na própria planilha —
+// não precisa de Client ID nem de login do Google: o script já roda com o
+// acesso do dono da planilha. Content-Type text/plain evita o preflight CORS
+// que o Apps Script não responde.
+async function callScript(action, payload){
+  if(!STATE.settings.scriptUrl){ toast("Configure o link do Apps Script primeiro"); throw new Error("Link do Apps Script não configurado"); }
+  const res = await fetch(STATE.settings.scriptUrl, {
     method:"POST",
-    headers:{ Authorization:`Bearer ${accessToken}`, "Content-Type":"application/json" },
-    body: JSON.stringify({ range, majorDimension:"ROWS", values })
+    headers:{ "Content-Type":"text/plain;charset=utf-8" },
+    body: JSON.stringify({ action, payload })
   });
-  if(!res.ok) throw new Error("Erro ao adicionar na planilha: "+res.status);
-  return res.json();
+  if(!res.ok) throw new Error("Erro de rede ao falar com o script: "+res.status);
+  const json = await res.json();
+  if(!json.success) throw new Error(json.error || "Erro desconhecido no script");
+  return json.data;
 }
 
 function excelDateToISO(serial){
@@ -1262,29 +1196,20 @@ function excelDateToISO(serial){
   // não deu pra entender a data: usa hoje, pra não travar a importação
   return new Date().toISOString().slice(0,10);
 }
-function isoToExcelDate(iso){
-  const epoch = new Date(Date.UTC(1899,11,30));
-  const d = new Date(iso+"T00:00:00Z");
-  return Math.round((d-epoch)/86400000);
-}
-
 async function ensureConnected(){
-  if(!STATE.settings.clientId || !STATE.settings.sheetId){ toast("Configure o Client ID e o ID da planilha primeiro"); return false; }
-  if(accessToken) return true;
-  toast("Conecte ao Google primeiro (botão Conectar)");
-  return false;
+  if(!STATE.settings.scriptUrl){ toast("Configure o link do Apps Script primeiro"); return false; }
+  return true;
 }
 
 document.getElementById("btnSyncPull").addEventListener("click", async ()=>{
   if(!(await ensureConnected())) return;
   try{
     toast("Importando da planilha...");
-    const cats = await sheetsGet("Categorias!A5:C34");
-    const newCats = (cats.values||[]).filter(r=>r[0]).map(r=>({nome:r[0], tipo:r[1]||"Despesa", planejado:Number(r[2])||0}));
+    const data = await callScript("getData", {});
+    const newCats = (data.categorias||[]).filter(r=>r[0]).map(r=>({nome:r[0], tipo:r[1]||"Despesa", planejado:Number(r[2])||0}));
     if(newCats.length) STATE.categorias = newCats;
 
-    const lancs = await sheetsGet("Lançamentos!A5:F1004");
-    const newLancs = (lancs.values||[]).filter(r=>r[0] && r[2]).map(r=>({
+    const newLancs = (data.lancamentos||[]).filter(r=>r[0] && r[2]).map(r=>({
       id: uid(),
       data: excelDateToISO(r[0]),
       descricao: r[1]||"",
@@ -1305,20 +1230,14 @@ document.getElementById("btnSyncPull").addEventListener("click", async ()=>{
 
 async function pushCategorias(){
   const catRows = STATE.categorias.map(c=>[c.nome,c.tipo,c.planejado||""]);
-  await sheetsPut(`Categorias!A5:C${4+catRows.length}`, catRows);
+  await callScript("pushCategorias", { rows: catRows });
 }
 
 async function pushLancamentos(){
-  // corrige a referência de linha da fórmula por linha
-  const lancRowsFixed = STATE.lancamentos.map((l,i)=>{
-    const row = 5+i;
-    return [
-      isoToExcelDate(l.data), l.descricao||"", l.categoria,
-      `=IF(C${row}="";"";IFERROR(INDEX(Categorias!$B$5:$B$34;MATCH(C${row};Categorias!$A$5:$A$34;0))&"";"Verificar"))`,
-      l.valor, l.situacao
-    ];
-  });
-  await sheetsPut(`Lançamentos!A5:F${4+lancRowsFixed.length}`, lancRowsFixed);
+  // manda só os dados — quem monta a data e a fórmula da coluna Tipo
+  // (com ; pro padrão brasileiro) é o próprio Apps Script, num único lugar
+  const lancRows = STATE.lancamentos.map(l=>[l.data, l.descricao||"", l.categoria, l.valor, l.situacao]);
+  await callScript("pushLancamentos", { rows: lancRows });
 }
 
 document.getElementById("btnSyncPush").addEventListener("click", async ()=>{
@@ -1337,11 +1256,11 @@ document.getElementById("btnSyncPush").addEventListener("click", async ()=>{
 });
 
 function maybeAutoPush(){
-  // envio automático silencioso, se já conectado — só os lançamentos.
+  // envio automático silencioso, se já tiver o link configurado — só os lançamentos.
   // Nunca mexe nas categorias aqui: se o app estiver com as categorias
   // desatualizadas (ex: você editou direto na planilha), reenviar a
   // coluna Tipo sozinha apagaria o que já está certo na planilha.
-  if(accessToken && STATE.settings.sheetId){
+  if(STATE.settings.scriptUrl){
     pushLancamentos().then(()=>setSyncStatus(true)).catch(e=>{
       console.error(e);
       toast("Erro ao enviar lançamento: "+e.message);

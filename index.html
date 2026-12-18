@@ -1303,28 +1303,31 @@ document.getElementById("btnSyncPull").addEventListener("click", async ()=>{
   }
 });
 
+async function pushCategorias(){
+  const catRows = STATE.categorias.map(c=>[c.nome,c.tipo,c.planejado||""]);
+  await sheetsPut(`Categorias!A5:C${4+catRows.length}`, catRows);
+}
+
+async function pushLancamentos(){
+  // corrige a referência de linha da fórmula por linha
+  const lancRowsFixed = STATE.lancamentos.map((l,i)=>{
+    const row = 5+i;
+    return [
+      isoToExcelDate(l.data), l.descricao||"", l.categoria,
+      `=IF(C${row}="","",IFERROR(INDEX(Categorias!$B$5:$B$34,MATCH(C${row},Categorias!$A$5:$A$34,0))&"","Verificar"))`,
+      l.valor, l.situacao
+    ];
+  });
+  await sheetsPut(`Lançamentos!A5:F${4+lancRowsFixed.length}`, lancRowsFixed);
+}
+
 document.getElementById("btnSyncPush").addEventListener("click", async ()=>{
   if(!(await ensureConnected())) return;
   try{
     toast("Enviando para a planilha...");
-    const catRows = STATE.categorias.map(c=>[c.nome,c.tipo,c.planejado||""]);
-    await sheetsPut(`Categorias!A5:C${4+catRows.length}`, catRows);
-
-    const lancRows = STATE.lancamentos.map(l=>[
-      isoToExcelDate(l.data), l.descricao||"", l.categoria,
-      `=IF(C${1}="","",IFERROR(INDEX(Categorias!$B$5:$B$34,MATCH(C${1},Categorias!$A$5:$A$34,0))&"","Verificar"))`,
-      l.valor, l.situacao
-    ]);
-    // corrige a referência de linha da fórmula por linha
-    const lancRowsFixed = STATE.lancamentos.map((l,i)=>{
-      const row = 5+i;
-      return [
-        isoToExcelDate(l.data), l.descricao||"", l.categoria,
-        `=IF(C${row}="","",IFERROR(INDEX(Categorias!$B$5:$B$34,MATCH(C${row},Categorias!$A$5:$A$34,0))&"","Verificar"))`,
-        l.valor, l.situacao
-      ];
-    });
-    await sheetsPut(`Lançamentos!A5:F${4+lancRowsFixed.length}`, lancRowsFixed);
+    // envio manual e completo: categorias + lançamentos
+    await pushCategorias();
+    await pushLancamentos();
     setSyncStatus(true);
     toast("Enviado para a planilha com sucesso!");
   }catch(e){
@@ -1334,9 +1337,15 @@ document.getElementById("btnSyncPush").addEventListener("click", async ()=>{
 });
 
 function maybeAutoPush(){
-  // envio automático silencioso, se já conectado
+  // envio automático silencioso, se já conectado — só os lançamentos.
+  // Nunca mexe nas categorias aqui: se o app estiver com as categorias
+  // desatualizadas (ex: você editou direto na planilha), reenviar a
+  // coluna Tipo sozinha apagaria o que já está certo na planilha.
   if(accessToken && STATE.settings.sheetId){
-    document.getElementById("btnSyncPush").click();
+    pushLancamentos().then(()=>setSyncStatus(true)).catch(e=>{
+      console.error(e);
+      toast("Erro ao enviar lançamento: "+e.message);
+    });
   }
 }
 

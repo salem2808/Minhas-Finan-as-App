@@ -1314,7 +1314,7 @@ async function pushLancamentos(){
     const row = 5+i;
     return [
       isoToExcelDate(l.data), l.descricao||"", l.categoria,
-      `=IF(C${row}="","",IFERROR(INDEX(Categorias!$B$5:$B$34,MATCH(C${row},Categorias!$A$5:$A$34,0))&"","Verificar"))`,
+      `=IF(C${row}="";"";IFERROR(INDEX(Categorias!$B$5:$B$34;MATCH(C${row};Categorias!$A$5:$A$34;0))&"";"Verificar"))`,
       l.valor, l.situacao
     ];
   });

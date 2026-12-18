@@ -1,4 +1,4 @@
-const CACHE = "financas-v2";
+const CACHE = "financas-v3";
 const CORE = ["./", "./index.html", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -14,8 +14,9 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  // Never cache Google API calls — always go to network for those.
-  if (url.hostname.includes("googleapis.com") || url.hostname.includes("accounts.google.com")) {
+  // Never cache Google API/Apps Script calls — always go to network for those.
+  if (url.hostname.includes("googleapis.com") || url.hostname.includes("accounts.google.com")
+      || url.hostname.includes("script.google.com") || url.hostname.includes("script.googleusercontent.com")) {
     return;
   }
   // Network-first para o HTML/raiz: garante que a versão mais nova do app

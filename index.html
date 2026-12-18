@@ -1147,9 +1147,16 @@ document.getElementById("btnSettings").addEventListener("click", ()=>{
   document.getElementById("cfgScriptUrl").value = STATE.settings.scriptUrl||"";
   openModal("modalConfig");
 });
-document.getElementById("closeModalConfig").addEventListener("click", ()=>{
+function salvarScriptUrl(){
   STATE.settings.scriptUrl = document.getElementById("cfgScriptUrl").value.trim();
   saveState();
+}
+// salva assim que o campo muda — não só ao fechar o modal — porque os botões
+// Importar/Enviar ficam dentro desta mesma janela e podem ser clicados sem
+// fechar antes, o que deixava o link "não salvo" até então
+document.getElementById("cfgScriptUrl").addEventListener("input", salvarScriptUrl);
+document.getElementById("closeModalConfig").addEventListener("click", ()=>{
+  salvarScriptUrl();
   closeModal("modalConfig");
 });
 
